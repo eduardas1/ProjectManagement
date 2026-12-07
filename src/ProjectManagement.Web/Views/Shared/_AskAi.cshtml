@@ -2,28 +2,28 @@
 <div class="modal fade" id="ask-ai" tabindex="-1" role="dialog" aria-labelledby="ask-ai-title">
     <div class="modal-dialog ask-ai-dialog" role="document">
         <div class="modal-content">
-            <header class="modal-header">
-                <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+            <header class="modal-header ask-ai-header">
                 <h4 id="ask-ai-title" class="modal-title"><span aria-hidden="true">✦</span> Ask AI</h4>
+                <button class="btn btn-default btn-sm" data-ai-reset type="button">New chat</button>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
             </header>
             <div class="modal-body ask-ai-layout">
                 <div class="ask-ai-conversation">
-                <div data-ai-chat class="ask-ai-chat" aria-live="polite"></div>
-                <form asp-controller="AskAi" asp-action="Run" method="post" data-ai-form>
-                    <input type="hidden" name="projectId" value="@Model" />
-                    <label class="sr-only" for="ask-ai-question">Question</label>
-                    <textarea id="ask-ai-question" name="question" class="form-control" rows="2" maxlength="2000" placeholder="Ask about this project" required></textarea>
-                    <div class="ask-ai-actions">
-                        <button class="btn btn-default" data-ai-reset type="button">New chat</button>
-                        <button class="btn btn-default" data-ai-stop type="button" hidden>Stop</button>
-                        <button class="btn btn-primary" type="submit">Send</button>
-                    </div>
-                </form>
+                    <div data-ai-chat class="ask-ai-chat" aria-live="polite"></div>
+                    <form asp-controller="AskAi" asp-action="Run" method="post" data-ai-form>
+                        <input type="hidden" name="projectId" value="@Model" />
+                        <label class="sr-only" for="ask-ai-question">Question</label>
+                        <textarea id="ask-ai-question" name="question" class="form-control" rows="2" maxlength="2000" placeholder="Ask about this project" required></textarea>
+                        <div class="ask-ai-actions">
+                            <button class="btn btn-default" data-ai-stop type="button" hidden>Stop</button>
+                            <button class="btn btn-primary" type="submit">Send</button>
+                        </div>
+                    </form>
                 </div>
-                <details id="ask-ai-trace" class="ask-ai-trace" open>
-                    <summary>Run details</summary>
+                <section id="ask-ai-trace" class="ask-ai-trace" aria-labelledby="ask-ai-trace-title">
+                    <h5 id="ask-ai-trace-title">Run details</h5>
                     <div class="ask-ai-trace-steps" data-ai-traces></div>
-                </details>
+                </section>
             </div>
         </div>
     </div>

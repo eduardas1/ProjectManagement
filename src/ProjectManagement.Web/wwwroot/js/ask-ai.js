@@ -9,7 +9,7 @@
     const question = form.elements.question;
     const submit = form.querySelector('[type=submit]');
     const stop = form.querySelector('[data-ai-stop]');
-    const reset = form.querySelector('[data-ai-reset]');
+    const reset = dialog.querySelector('[data-ai-reset]');
     let conversation = crypto.randomUUID();
     let active;
 
@@ -28,18 +28,17 @@
         return node;
     }
 
-    function details(parent, label) {
-        const node = element('details', '', 'ask-ai-details');
-        node.append(element('summary', label));
+    function traceStep(parent, label) {
+        const node = element('section', '', 'ask-ai-step');
+        node.append(element('h6', label));
         parent.append(node);
         return node;
     }
 
-    function contextMessage(parent, message, added) {
+    function contextMessage(parent, message) {
         const labels = { system: 'System prompt', user: 'User', assistant: 'Model', tool: 'Tool result' };
         const card = block(parent, '', message.role);
         card.append(element('strong', labels[message.role] || 'Message'));
-        if (added) card.append(element('span', 'New', 'label label-default ask-ai-new'));
         if (message.content) card.append(element('pre', message.content));
         for (const call of message.calls || []) {
             block(card, JSON.stringify(call, null, 2), 'toolCall', 'pre');
@@ -98,8 +97,7 @@
 
     function selectTrace(trace) {
         for (const other of traces.children) other.hidden = other !== trace;
-        tracePanel.open = true;
-        traces.scrollTop = trace.scrollHeight;
+        traces.scrollTop = 0;
     }
 
     async function readEvents(response, onEvent) {
@@ -122,24 +120,28 @@
         const step = data.step;
         switch (event.type) {
             case 'request': {
-                const request = details(trace, 'Model request ' + step);
-                if (step === 1) request.open = true;
-                for (const [index, message] of data.messages.entries()) {
-                    contextMessage(request, message, index >= data.previousLength);
-                }
-                if (data.tools.length) {
-                    block(details(request, 'Tools'), JSON.stringify(data.tools, null, 2), 'toolCall', 'pre');
+                const request = traceStep(trace, 'Model request ' + step);
+                request.append(element('p', data.messages.length + ' context messages', 'text-muted'));
+                if (step === 1) {
+                    for (const message of data.messages) contextMessage(request, message);
+                    if (data.tools.length) {
+                        block(traceStep(request, 'Tools'), JSON.stringify(data.tools, null, 2), 'toolCall', 'pre');
+                    }
                 }
                 break;
             }
-            case 'model':
-                contextMessage(details(trace, 'Model response ' + step), data.message, false);
+            case 'model': {
+                if (data.message.content || !data.message.calls?.length) {
+                    contextMessage(traceStep(trace, 'Model response ' + step),
+                        { role: data.message.role, content: data.message.content });
+                }
                 break;
+            }
             case 'toolCall':
-                block(details(trace, data.name), data.arguments, 'toolCall', 'pre');
+                block(traceStep(trace, 'Search call'), data.arguments, 'toolCall', 'pre');
                 break;
             case 'toolResult': {
-                const result = details(trace, 'Tool result');
+                const result = traceStep(trace, 'Search result');
                 block(result, JSON.stringify(data.output, null, 2), 'tool', 'pre');
                 if (data.search) references(result, [data.search]);
                 break;
@@ -149,6 +151,7 @@
                 return true;
             case 'error':
                 answer.textContent = data.text;
+                block(traceStep(trace, 'Request ended'), data.text, 'assistant');
                 return true;
         }
         return false;

@@ -37,6 +37,10 @@ public class AskAiController(ISender sender, AskAiAccess access, AskAiConversati
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
         }
+        catch (AskAiToolLimitException exception)
+        {
+            await Emit("error", new { text = $"Search limit reached. The model requested {exception.Requested} searches with {exception.Remaining} available. Try a narrower question." });
+        }
         catch (Exception exception) when (exception is HttpRequestException or JsonException or InvalidDataException
             or OperationCanceledException or InvalidOperationException)
         {

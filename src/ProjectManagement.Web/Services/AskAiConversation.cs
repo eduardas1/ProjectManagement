@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Markdig;
 using Microsoft.Extensions.Caching.Memory;
 using ProjectManagement.Application.Search;
 
@@ -55,6 +56,7 @@ public class AskAiConversation(OpenRouterChat model, AskAiSearch search, IConfig
 
         var name = configuration["AskAi:Model"]!;
         var links = new List<AskAiLink>();
+        AskAiLink? searchLink = null;
         var toolCount = 0;
         var previousLength = 0;
         for (var call = 1; call <= ModelCalls; call++)
@@ -84,7 +86,9 @@ public class AskAiConversation(OpenRouterChat model, AskAiSearch search, IConfig
             {
                 if (string.IsNullOrWhiteSpace(responseText)) throw new InvalidDataException("Model response was empty.");
                 var answer = responseText.Length > 6000 ? responseText[..6000] : responseText;
-                await emit("answer", new { text = answer, links = links.DistinctBy(link => link.Url).Take(20).ToArray() });
+                var references = links.DistinctBy(link => link.Url).Take(8).ToList();
+                if (searchLink != null) references.Add(searchLink);
+                await emit("answer", new { text = Markdown.ToPlainText(answer).Trim(), links = references });
                 cache.Set(chatKey, history.Append(new AskAiTurn(question, answer)).TakeLast(2).ToArray(),
                     TimeSpan.FromMinutes(20));
                 return;
@@ -102,8 +106,10 @@ public class AskAiConversation(OpenRouterChat model, AskAiSearch search, IConfig
                 await emit("toolCall", new { step = call, name = toolName, arguments });
                 var result = await ExecuteAsync(options.Project.Id, toolName, arguments, cancellationToken);
                 var content = JsonSerializer.Serialize(result.Data, Json);
-                await emit("toolResult", new { step = call, name = toolName, output = result.Data });
-                links.AddRange(result.Links);
+                var resultLink = result.Links.FirstOrDefault(link => link.IsSearch);
+                await emit("toolResult", new { step = call, name = toolName, output = result.Data, search = resultLink });
+                if (resultLink != null && (result.Links.Count > 1 || searchLink == null)) searchLink = resultLink;
+                links.AddRange(result.Links.Where(link => !link.IsSearch));
                 messages.Add(new JsonObject { ["role"] = "tool", ["tool_call_id"] = id, ["content"] = content });
             }
         }

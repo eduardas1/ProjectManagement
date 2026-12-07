@@ -96,9 +96,12 @@
             case 'toolCall':
                 block(details(trace, data.name), data.arguments, 'toolCall', 'pre');
                 break;
-            case 'toolResult':
-                block(details(trace, 'Tool result'), JSON.stringify(data.output, null, 2), 'tool', 'pre');
+            case 'toolResult': {
+                const result = details(trace, 'Tool result');
+                block(result, JSON.stringify(data.output, null, 2), 'tool', 'pre');
+                if (data.search) references(result, [data.search]);
                 break;
+            }
             case 'answer':
                 answer.textContent = data.text;
                 references(run, data.links);

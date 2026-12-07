@@ -4,6 +4,8 @@
     if (!dialog) return;
     const form = dialog.querySelector('[data-ai-form]');
     const chat = dialog.querySelector('[data-ai-chat]');
+    const tracePanel = dialog.querySelector('#ask-ai-trace');
+    const traces = tracePanel.querySelector('[data-ai-traces]');
     const question = form.elements.question;
     const submit = form.querySelector('[type=submit]');
     const stop = form.querySelector('[data-ai-stop]');
@@ -61,6 +63,45 @@
         parent.append(list);
     }
 
+    function renderAnswer(answer, data) {
+        const searchLinks = [];
+        const citations = new Map();
+        for (const reference of data.links || []) {
+            if (reference.isSearch) {
+                searchLinks.push(reference);
+            } else if (reference.citation) {
+                const url = new URL(reference.url, location.origin);
+                if (url.origin !== location.origin) continue;
+                const old = citations.get(reference.citation);
+                citations.set(reference.citation, old === undefined || old === url.href ? url.href : null);
+            }
+        }
+        const names = [...citations.keys()].filter(name => citations.get(name)).sort((a, b) => b.length - a.length);
+        answer.replaceChildren();
+        let last = 0;
+        if (names.length) {
+            const options = names.map(name => name.replace(/[|\\{}()[\]^$+*?.]/g, '\\$&')).join('|');
+            const mention = new RegExp('(?<![\\p{L}\\p{N}_-])(?:' + options + ')(?![\\p{L}\\p{N}_-])', 'gu');
+            for (const match of data.text.matchAll(mention)) {
+                answer.append(data.text.slice(last, match.index));
+                const link = element('a', match[0]);
+                link.href = citations.get(match[0]);
+                link.target = '_blank';
+                link.rel = 'noopener';
+                answer.append(link);
+                last = match.index + match[0].length;
+            }
+        }
+        answer.append(data.text.slice(last));
+        references(answer.parentElement, searchLinks);
+    }
+
+    function selectTrace(trace) {
+        for (const other of traces.children) other.hidden = other !== trace;
+        tracePanel.open = true;
+        traces.scrollTop = trace.scrollHeight;
+    }
+
     async function readEvents(response, onEvent) {
         const reader = response.body.getReader();
         const decoder = new TextDecoder();
@@ -76,12 +117,13 @@
         if (pending.trim()) onEvent(JSON.parse(pending));
     }
 
-    function render(event, run, answer, trace) {
+    function render(event, answer, trace) {
         const data = event.data;
         const step = data.step;
         switch (event.type) {
             case 'request': {
                 const request = details(trace, 'Model request ' + step);
+                if (step === 1) request.open = true;
                 for (const [index, message] of data.messages.entries()) {
                     contextMessage(request, message, index >= data.previousLength);
                 }
@@ -103,8 +145,7 @@
                 break;
             }
             case 'answer':
-                answer.textContent = data.text;
-                references(run, data.links);
+                renderAnswer(answer, data);
                 return true;
             case 'error':
                 answer.textContent = data.text;
@@ -125,7 +166,17 @@
         chat.append(run);
         block(run, text, 'user');
         const answer = block(run, 'Working…', 'assistant');
-        const trace = details(run, 'Run details');
+        const trace = element('div', '', 'ask-ai-run-trace');
+        traces.append(trace);
+        selectTrace(trace);
+        const traceButton = element('button', 'Run details', 'btn btn-default btn-xs ask-ai-trace-button');
+        traceButton.type = 'button';
+        traceButton.setAttribute('aria-controls', tracePanel.id);
+        traceButton.addEventListener('click', () => {
+            selectTrace(trace);
+            tracePanel.scrollIntoView({ block: 'nearest' });
+        });
+        run.append(traceButton);
         chat.scrollTop = chat.scrollHeight;
         active = new AbortController();
         submit.disabled = true;
@@ -142,7 +193,11 @@
                 throw new Error('Could not start the request.');
             }
             let complete = false;
-            await readEvents(response, item => { complete = render(item, run, answer, trace) || complete; });
+            await readEvents(response, item => {
+                const follow = traces.scrollTop + traces.clientHeight >= traces.scrollHeight - 24;
+                complete = render(item, answer, trace) || complete;
+                if (follow && !trace.hidden) traces.scrollTop = traces.scrollHeight;
+            });
             if (!complete) answer.textContent = 'The connection ended. Try again.';
         } catch (error) {
             answer.textContent = error.name === 'AbortError' ? 'Stopped.' : error.message;
@@ -159,6 +214,7 @@
         if (active) return;
         conversation = crypto.randomUUID();
         chat.replaceChildren();
+        traces.replaceChildren();
         question.value = '';
         question.focus();
     });

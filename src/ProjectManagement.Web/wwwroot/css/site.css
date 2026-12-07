@@ -285,8 +285,18 @@ main.container > h1 { margin-top: 0; }
 .search-syntax dd { margin:0; }
 .search-scopes { margin-bottom: 16px; }
 .record-search { margin-bottom: 12px; }
+.ask-ai-layout { display: grid; gap: 16px; }
+.ask-ai-conversation, .ask-ai-trace { min-width: 0; }
+.ask-ai-trace > summary { cursor: pointer; font-weight: bold; margin-bottom: 8px; }
 .ask-ai-chat { max-height: 53vh; overflow-y: auto; margin-bottom: 12px; }
 .ask-ai-chat:empty { display: none; }
+.ask-ai-trace-steps { max-height: 55vh; overflow-y: auto; }
+.ask-ai-trace-button { margin-bottom: 6px; }
+@media (min-width: 992px) {
+    .ask-ai-dialog { width: min(94vw, 1280px); }
+    .ask-ai-layout { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+    .ask-ai-trace { padding-left: 16px; border-left: 1px solid var(--panel-border, #7776); }
+}
 .ask-ai-run { margin-bottom: 12px; }
 .ask-ai-actions { display: flex; justify-content: flex-end; gap: 6px; margin-top: 8px; }
 .ask-ai-actions [data-ai-reset] { margin-right: auto; }

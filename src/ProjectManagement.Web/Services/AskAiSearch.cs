@@ -8,7 +8,7 @@ namespace ProjectManagement.Web.Services;
 
 public class AskAiSearch(ISender sender)
 {
-    public async Task<AskAiToolResult> SearchAsync(int projectId, AskAiSearchArguments arguments, CancellationToken cancellationToken)
+    public async Task<AskAiToolResult> SearchAsync(int projectId, string projectKey, AskAiSearchArguments arguments, CancellationToken cancellationToken)
     {
         if (!Enum.TryParse<ProjectSearchScope>(arguments.Scope, false, out var scope)
             || !Enum.IsDefined(scope) || scope.ToString() != arguments.Scope)
@@ -28,13 +28,14 @@ public class AskAiSearch(ISender sender)
                 return new(new { error = result.Error ?? "Project unavailable." }, []);
             var rows = found.Items.Select(row => new
             {
-                row.Number, row.Title, type = row.Type.ToString(), status = row.Status.ToString(),
+                row.Number, row.Title, key = $"{found.Project.Key}-{row.Number}",
+                type = row.Type.ToString(), status = row.Status.ToString(),
                 priority = row.Priority.ToString(), assignee = row.Assignee is { } member
                     ? (member.FirstName + " " + member.LastName).Trim() : null,
                 row.DueDate, source = WorkReference(projectId, row.Id)
             }).ToArray();
             return new(new { found.Total, found.Page, found.PageCount, rows },
-                rows.Select(row => new AskAiLink($"{found.Project.Key}-{row.Number} {row.Title}", row.source))
+                rows.Select(row => new AskAiLink($"{row.key} {row.Title}", row.source, Citation: row.key))
                     .Prepend(SearchLink(projectId, scope, found.Expression, found.Page, found.Ordering)).ToArray());
         }
 
@@ -47,12 +48,13 @@ public class AskAiSearch(ISender sender)
         var matches = records.Matches.Select(row => new
         {
             row.Id, row.Number, row.Title, text = row.Text,
+            key = row.Number is { } number ? $"{projectKey}-{number}" : null,
             row.AuthorId, row.DateUtc, fromStatus = row.FromStatus?.ToString(), toStatus = row.ToStatus?.ToString(),
             source = row.WorkId is { } workId ? WorkReference(projectId, workId)
                 : $"/Documents/Details/{row.Id}?projectId={projectId}"
         }).ToArray();
         return new(new { records.Total, records.Page, pageCount = Math.Max(1L, (records.Total + (long)pageSize - 1) / pageSize), rows = matches },
-            matches.Select(row => new AskAiLink(row.Title, row.source))
+            matches.Select(row => new AskAiLink(row.Title, row.source, Citation: row.key ?? row.Title))
                 .Prepend(SearchLink(projectId, scope, records.Expression, records.Page, null)).ToArray());
     }
 
@@ -80,5 +82,5 @@ public class AskAiSearch(ISender sender)
 }
 
 public record AskAiSearchArguments(string Scope, string? Expression, int? Page, string? Ordering);
-public record AskAiLink(string Label, string Url, bool IsSearch = false);
+public record AskAiLink(string Label, string Url, bool IsSearch = false, string? Citation = null);
 public record AskAiToolResult(object Data, IReadOnlyList<AskAiLink> Links);

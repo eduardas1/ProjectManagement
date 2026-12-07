@@ -35,16 +35,6 @@
         return node;
     }
 
-    function contextMessage(parent, message) {
-        const labels = { system: 'System prompt', user: 'User', assistant: 'Model', tool: 'Tool result' };
-        const card = block(parent, '', message.role);
-        card.append(element('strong', labels[message.role] || 'Message'));
-        if (message.content) card.append(element('pre', message.content));
-        for (const call of message.calls || []) {
-            block(card, JSON.stringify(call, null, 2), 'toolCall', 'pre');
-        }
-    }
-
     function references(parent, links) {
         if (!links || !links.length) return;
         const list = element('ul', '', 'list-unstyled ask-ai-references');
@@ -115,35 +105,48 @@
         if (pending.trim()) onEvent(JSON.parse(pending));
     }
 
-    function render(event, answer, trace) {
+    function render(event, answer, trace, technical) {
         const data = event.data;
         const step = data.step;
         switch (event.type) {
             case 'request': {
                 const request = traceStep(trace, 'Model request ' + step);
-                request.append(element('p', data.messages.length + ' context messages', 'text-muted'));
-                if (step === 1) {
-                    for (const message of data.messages) contextMessage(request, message);
-                    if (data.tools.length) {
-                        block(traceStep(request, 'Tools'), JSON.stringify(data.tools, null, 2), 'toolCall', 'pre');
-                    }
-                }
+                const added = data.messages.length - data.previousLength;
+                const label = step === 1 ? 'System prompt, project and question' : '+' + added + ' context messages';
+                block(request, label, 'system');
+                const snapshot = traceStep(technical, 'Model request ' + step);
+                block(snapshot, JSON.stringify(data.messages, null, 2), 'system', 'pre');
                 break;
             }
             case 'model': {
-                if (data.message.content || !data.message.calls?.length) {
-                    contextMessage(traceStep(trace, 'Model response ' + step),
-                        { role: data.message.role, content: data.message.content });
-                }
+                const calls = data.message.calls?.length || 0;
+                const label = calls ? calls + (calls === 1 ? ' search requested' : ' searches requested') : 'Answer returned';
+                block(traceStep(trace, 'Model response ' + step), label, 'assistant');
                 break;
             }
-            case 'toolCall':
-                block(traceStep(trace, 'Search call'), data.arguments, 'toolCall', 'pre');
+            case 'toolCall': {
+                const call = traceStep(trace, 'Search call');
+                let query;
+                try { query = JSON.parse(data.arguments); } catch { }
+                if (!query || !query.scope) {
+                    block(call, 'Invalid search arguments', 'toolCall');
+                    break;
+                }
+                const condition = query.expression || 'All records';
+                const suffix = query.page > 1 ? ' · Page ' + query.page : '';
+                block(call, query.scope + suffix + '\n' + condition, 'toolCall');
                 break;
+            }
             case 'toolResult': {
                 const result = traceStep(trace, 'Search result');
-                block(result, JSON.stringify(data.output, null, 2), 'tool', 'pre');
+                const output = data.output;
+                const summary = output.error || output.total + (output.total === 1 ? ' match' : ' matches');
+                const card = block(result, summary, 'tool');
+                const sample = (output.rows || []).slice(0, 3).map(row => [row.key, row.title].filter(Boolean).join(' · '));
+                if (sample.length) card.append(document.createTextNode('\n' + sample.join('\n')));
                 if (data.search) references(result, [data.search]);
+                const payload = traceStep(technical, 'Search result');
+                block(payload, JSON.stringify(output, null, 2), 'tool', 'pre');
                 break;
             }
             case 'answer':
@@ -170,6 +173,11 @@
         block(run, text, 'user');
         const answer = block(run, 'Working…', 'assistant');
         const trace = element('div', '', 'ask-ai-run-trace');
+        const technical = document.createElement('details');
+        technical.className = 'ask-ai-technical';
+        technical.append(element('summary', 'Technical details'));
+        const steps = element('div');
+        trace.append(steps, technical);
         traces.append(trace);
         selectTrace(trace);
         const traceButton = element('button', 'Run details', 'btn btn-default btn-xs ask-ai-trace-button');
@@ -198,7 +206,7 @@
             let complete = false;
             await readEvents(response, item => {
                 const follow = traces.scrollTop + traces.clientHeight >= traces.scrollHeight - 24;
-                complete = render(item, answer, trace) || complete;
+                complete = render(item, answer, steps, technical) || complete;
                 if (follow && !trace.hidden) traces.scrollTop = traces.scrollHeight;
             });
             if (!complete) answer.textContent = 'The connection ended. Try again.';

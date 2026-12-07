@@ -1,4 +1,5 @@
 @{ var project = ViewData["WorkProject"] as ProjectManagement.Application.WorkItems.WorkProject; }
+@inject ProjectManagement.Web.Services.AskAiAccess AskAi
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -70,6 +71,7 @@
     </main>
     </div>
     @if (project != null) { <partial name="_WorkPreview" /><partial name="_ContextModal" /> }
+    @if (project != null && AskAi.CanUse(User)) { <partial name="_AskAi" model="project.Id" /> }
     <partial name="_ConfirmDialog" />
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.js"></script>
@@ -88,6 +90,7 @@
         <script src="~/js/search-editor.js" asp-append-version="true"></script>
         <script src="~/js/context-regions.js" asp-append-version="true"></script>
         <script src="~/js/document-dirty.js" asp-append-version="true"></script>
+        @if (AskAi.CanUse(User)) { <script src="~/js/ask-ai.js" asp-append-version="true"></script> }
     }
     <script src="~/js/tables.js" asp-append-version="true"></script>
     @await RenderSectionAsync("Scripts", required: false)

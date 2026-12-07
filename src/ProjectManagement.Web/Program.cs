@@ -5,6 +5,8 @@ using ProjectManagement.Infrastructure.Data;
 using ProjectManagement.Application.Interfaces;
 using ProjectManagement.Application.Projects;
 using ProjectManagement.Web.Services;
+using System.Security.Claims;
+using System.Threading.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestLineSize = 32768);
@@ -31,6 +33,19 @@ builder.Services.AddSingleton(provider => new ProjectManagement.Application.Repo
     provider.GetRequiredService<TimeProvider>(), reportingTimeZone));
 builder.Services.AddControllersWithViews(options =>
     options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute()));
+builder.Services.AddMemoryCache();
+builder.Services.AddSingleton<AskAiAccess>();
+builder.Services.AddScoped<AskAiSearch>();
+builder.Services.AddScoped<AskAiConversation>();
+builder.Services.AddHttpClient<OpenRouterChat>(client => client.Timeout = TimeSpan.FromSeconds(18))
+    .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy("ask-ai", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 12, Window = TimeSpan.FromMinutes(1) }));
+});
 builder.Services.AddAuthorization(options => options.FallbackPolicy =
     new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
 builder.Services.ConfigureApplicationCookie(options =>
@@ -84,6 +99,7 @@ app.UseStatusCodePagesWithReExecute("/Home/Status/{0}");
 app.UseRouting();
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseRateLimiter();
 
 app.MapStaticAssets().AllowAnonymous();
 app.MapControllerRoute(

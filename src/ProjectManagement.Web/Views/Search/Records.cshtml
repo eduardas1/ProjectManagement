@@ -1,0 +1,67 @@
+@using ProjectManagement.Application.Search
+@inject ProjectManagement.Web.Services.AskAiAccess AskAi
+@model RecordSearchViewModel
+@{ ViewData["Title"] = "Search"; ViewData["WorkProject"] = Model.Options.Project; }
+@if (AskAi.CanUse(User)) { <partial name="_AskAiButton" /> }
+<h1>Search</h1>
+<partial name="_SearchScopes" model="(Model.Options.Project.Id, Model.Scope)" />
+<form data-workspace-get asp-controller="Search" asp-action="Records" method="get" class="record-search">
+    <input type="hidden" name="projectId" value="@Model.Options.Project.Id" />
+    <input type="hidden" name="scope" value="@Model.Scope" />
+    <div class="form-group">
+        <label for="record-expression">Advanced expression</label>
+        <textarea id="record-expression" class="form-control" rows="2" name="expression" maxlength="2000">@Model.Expression</textarea>
+    </div>
+    @if (Model.Error is not null) { <p class="text-danger" role="alert">@Model.Error</p> }
+    <button class="btn btn-primary" type="submit">Search</button>
+    <a class="btn btn-default" data-workspace-link asp-action="Records" asp-route-projectId="@Model.Options.Project.Id" asp-route-scope="@Model.Scope">Clear</a>
+</form>
+<details>
+    <summary>Advanced search help</summary>
+    <p><code>@(Model.Scope switch { ProjectSearchScope.Comments => "text=*payment,status=Todo", ProjectSearchScope.History => "fromStatus=InReview,toStatus=InProgress", _ => "title=*Guide" })</code></p>
+    <dl class="search-syntax">
+        @foreach (var field in WorkSearchGrammar.For(Model.Scope))
+        { <dt><code>@field.Name</code></dt><dd><code>@string.Join(" ", field.Operators)</code></dd> }
+    </dl>
+</details>
+@if (Model.Result is { } result)
+{
+    <h2>Results · @result.Total</h2>
+    if (result.Matches.Count == 0) { <p>No matches.</p> }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-striped">
+                <thead><tr><th>Title</th><th>@Model.Scope</th><th>Date (UTC)</th></tr></thead>
+                <tbody>
+                    @foreach (var row in result.Matches)
+                    {
+                        <tr>
+                            <td>
+                                @if (row.WorkId is { } workId)
+                                {
+                                    <a data-work-preview asp-controller="WorkItems" asp-action="Details" asp-route-projectId="@Model.Options.Project.Id" asp-route-id="@workId">@Model.Options.Project.Key-@row.Number @row.Title</a>
+                                }
+                                else
+                                {
+                                    <a data-workspace-link asp-controller="Documents" asp-action="Details" asp-route-projectId="@Model.Options.Project.Id" asp-route-id="@row.Id">@row.Title</a>
+                                }
+                            </td>
+                            <td class="project-text">@row.Text</td><td>@row.DateUtc.ToString("yyyy-MM-dd")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <ul class="pager">
+            @if (result.Page > 1)
+            {
+                <li class="previous"><a data-workspace-link asp-action="Records" asp-route-projectId="@Model.Options.Project.Id" asp-route-scope="@Model.Scope" asp-route-expression="@result.Expression" asp-route-page="@(result.Page - 1)">Previous</a></li>
+            }
+            @if ((long)result.Page * result.PageSize < result.Total)
+            {
+                <li class="next"><a data-workspace-link asp-action="Records" asp-route-projectId="@Model.Options.Project.Id" asp-route-scope="@Model.Scope" asp-route-expression="@result.Expression" asp-route-page="@(result.Page + 1)">Next</a></li>
+            }
+        </ul>
+    }
+}

@@ -1,0 +1,12 @@
+@using ProjectManagement.Application.Search
+@model (int ProjectId, ProjectSearchScope Scope)
+<ul class="nav nav-tabs search-scopes">
+    @foreach (var scope in Enum.GetValues<ProjectSearchScope>())
+    {
+        <li class="@(scope == Model.Scope ? "active" : "")">
+            <a data-workspace-link asp-controller="Search" asp-action="@(scope == ProjectSearchScope.WorkItems ? "Index" : "Records")"
+               asp-route-projectId="@Model.ProjectId" asp-route-scope="@scope"
+               aria-current="@(scope == Model.Scope ? "page" : null)">@(scope == ProjectSearchScope.WorkItems ? "Work items" : scope.ToString())</a>
+        </li>
+    }
+</ul>

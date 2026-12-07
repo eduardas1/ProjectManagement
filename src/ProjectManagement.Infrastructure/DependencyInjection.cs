@@ -42,6 +42,7 @@ public static class DependencyInjection
         services.AddScoped<IWorkItemRepository, WorkItemRepository>();
         services.AddScoped<IWorkItemReadRepository, WorkItemReadRepository>();
         services.AddScoped<IWorkSearchRepository, WorkSearchRepository>();
+        services.AddScoped<ProjectManagement.Application.Search.IProjectSearchRepository, ProjectSearchRepository>();
         services.AddScoped<IProjectProgressRepository, ProjectProgressRepository>();
         services.AddScoped<ILabelRepository, LabelRepository>();
         services.AddScoped<ICollaborationRepository, CollaborationRepository>();
@@ -49,7 +50,8 @@ public static class DependencyInjection
         services.AddScoped<ProjectManagement.Application.WorkItems.WorkItemValidation>();
         services.AddScoped<IProjectAccess, ProjectAccess>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();
-        services.AddSingleton<ISearchDefinitionValidator, ProjectManagement.Infrastructure.Search.WorkSearchSyntax>();
+        services.AddSingleton<ProjectManagement.Infrastructure.Search.WorkSearchSyntax>();
+        services.AddSingleton<ISearchDefinitionValidator>(provider => provider.GetRequiredService<ProjectManagement.Infrastructure.Search.WorkSearchSyntax>());
         services.AddScoped<ProjectManagement.Infrastructure.Search.WorkItemSearchMapper>();
         services.AddSingleton(TimeProvider.System);
         return services;

@@ -1,7 +1,11 @@
 @using ProjectManagement.Domain.Enums
+@using ProjectManagement.Application.Search
+@inject ProjectManagement.Web.Services.AskAiAccess AskAi
 @model WorkSearchViewModel
 @{ ViewData["Title"] = "Search"; ViewData["WorkProject"] = Model.Options.Project; }
+@if (AskAi.CanUse(User)) { <partial name="_AskAiButton" /> }
 <h1>Search</h1>
+<partial name="_SearchScopes" model="(Model.Options.Project.Id, ProjectSearchScope.WorkItems)" />
 
 <form data-workspace-get data-search-form data-editor-source="@Url.Content("~/lib/codemirror/codemirror.min.js")" asp-controller="Search" asp-action="Index" method="get">
     <input name="projectId" value="@Model.Options.Project.Id" type="hidden" />

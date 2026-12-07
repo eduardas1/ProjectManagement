@@ -22,9 +22,17 @@ public class ApplicationDbContext : IdentityDbContext<IdentityUser>
     public DbSet<Attachment> Attachments => Set<Attachment>();
     public DbSet<SavedFilter> SavedFilters => Set<SavedFilter>();
 
+    [DbFunction("json_valid", IsBuiltIn = true)]
+    public static bool JsonIsValid(string json) => throw new NotSupportedException();
+
+    [DbFunction("json_extract", IsBuiltIn = true)]
+    public static int? JsonInteger(string json, string path) => throw new NotSupportedException();
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
+        builder.HasDbFunction(() => JsonIsValid(""));
+        builder.HasDbFunction(() => JsonInteger("", ""));
         builder.ApplyConfiguration(new UserProfileConfiguration());
         builder.ApplyConfiguration(new ProjectConfiguration());
         builder.ApplyConfiguration(new ProjectMemberConfiguration());
